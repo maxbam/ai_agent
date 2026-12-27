@@ -1,8 +1,10 @@
 import os
+import json
 from dotenv import load_dotenv
 from openai import OpenAI
 import argparse
 from prompts import system_prompt
+from call_function import available_functions
 
 
 
@@ -28,12 +30,24 @@ def main():
         base_url="https://openrouter.ai/api/v1",
         api_key=api_key,
     )
+    
     response = client.chat.completions.create(
-    model="openrouter/free",
-    messages=messages)
+        model="openrouter/free",
+        messages=messages,
+        tools=available_functions
+        )
+    
     if response.usage is None:
         raise RuntimeError("No response usage information!")
-    print("Response: \n" + response.choices[0].message.content)
+    message = response.choices[0].message
+    if message.tool_calls:
+        for tool_call in message.tool_calls:
+            function_args = json.loads(tool_call.function.arguments or "{}")
+            print(f"Calling function: {tool_call.function.name}({function_args})")
+    else:
+        print("Response: \n" + message.content)
+    
+    
     if args.verbose:
         print(f"User prompt: {args.user_prompt}")
         print(f"Prompt tokens: {response.usage.prompt_tokens}")
