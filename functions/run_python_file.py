@@ -1,6 +1,28 @@
 import os
 import subprocess
 
+schema_run_python_file = {
+    "type": "function",
+    "function": {
+        "name": "run_python_file",
+        "description": "Run a specified python file. I needed arguments can be given as a extra argument.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "Path to the python file",
+                },
+                "args": {
+                    "type": "list[str]",
+                    "description": "list of strings with arguments for the python script",
+                },
+            },
+            "required": ["file_path"],
+        },
+    },
+}
+
 def run_python_file(
     working_directory: str, file_path: str, args: list[str] | None = None
 ) -> str:
