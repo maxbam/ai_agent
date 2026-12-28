@@ -6,8 +6,14 @@ import argparse
 from prompts import system_prompt
 from call_function import available_functions, call_function
 
+def run_model(client, messages):
+    response = client.chat.completions.create(
+        model="openrouter/free",
+        messages=messages,
+        tools=available_functions
+        )
 
-
+    return response
 
 
 def main():
@@ -30,29 +36,33 @@ def main():
         base_url="https://openrouter.ai/api/v1",
         api_key=api_key,
     )
-    
-    response = client.chat.completions.create(
-        model="openrouter/free",
-        messages=messages,
-        tools=available_functions
-        )
-    
-    if response.usage is None:
-        raise RuntimeError("No response usage information!")
-    message = response.choices[0].message
-    if message.tool_calls:
-        for tool_call in message.tool_calls:
-            result_message = call_function(tool_call=tool_call, verbose=args.verbose)
-            if result_message["content"] == "":
-                raise Exception("empty tool call content")
-            if args.verbose:
-                print(f"-> {result_message['content']}")
-    else:
-        print("Response: \n" + message.content)
-    
-    
+    for iterations in range(20):
+        response = run_model(client=client, messages=messages)
+        
+        if response.usage is None:
+            raise RuntimeError("No response usage information!")
+        
+        message = response.choices[0].message
+        messages.append(message)
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                result_message = call_function(tool_call=tool_call, verbose=args.verbose)
+                if result_message["content"] == "":
+                    raise Exception("empty tool call content")
+                if args.verbose:
+                    print(f"-> {result_message['content']}")
+                messages.append(result_message)
+        else:
+            print("Response: \n" + message.content)
+            break
+        
+    if iterations == 19:
+        print("Maximum iterations reached")
+        exit(1)
+
     if args.verbose:
         print(f"User prompt: {args.user_prompt}")
+        print(f"No. iterations: {iterations+1}")
         print(f"Prompt tokens: {response.usage.prompt_tokens}")
         print(f"Response tokens: {response.usage.completion_tokens}")
     
